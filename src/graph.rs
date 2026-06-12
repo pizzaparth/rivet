@@ -50,6 +50,8 @@ pub enum Direction {
 pub struct Graph {
     pub files: Vec<(String, FileIndex)>,
     pub nodes: Vec<Node>,
+    /// Third-party packages imported by each file.
+    pub external: Vec<BTreeSet<String>>,
     out: Vec<Vec<Edge>>,
     into: Vec<Vec<Edge>>,
     first_symbol: Vec<NodeId>,
@@ -81,12 +83,16 @@ impl Graph {
         let mut graph = Graph {
             out: vec![Vec::new(); nodes.len()],
             into: vec![Vec::new(); nodes.len()],
+            external: Vec::new(),
             files,
             nodes,
             first_symbol,
         };
         graph.add_containment();
-        for (from, edge) in Resolver::new(&graph).edges() {
+        let resolver = Resolver::new(&graph);
+        let edges = resolver.edges();
+        graph.external = resolver.external;
+        for (from, edge) in edges {
             graph.connect(from, edge);
         }
         graph
@@ -185,6 +191,11 @@ impl Graph {
         self.edges(id, direction).iter().filter(|e| e.kind == kind).map(|e| e.to).collect()
     }
 
+    /// Targets of `kind` edges, without the ones matched only by name.
+    fn certain_neighbours(&self, id: NodeId, kind: EdgeKind) -> Vec<NodeId> {
+        self.out[id].iter().filter(|e| e.kind == kind && !e.guess).map(|e| e.to).collect()
+    }
+
     /// Finds nodes by `name`, `Class.name`, `path`, or `path:name`. Exact matches win.
     pub fn find(&self, text: &str) -> Vec<NodeId> {
         let (path, name) = match text.rsplit_once(':') {
@@ -239,20 +250,25 @@ impl Graph {
         targets: &[NodeId],
         kind: EdgeKind,
     ) -> Option<Vec<NodeId>> {
-        self.route(from, kind, |id| targets.contains(&id), |_| true)
+        self.route(
+            from,
+            |id| self.neighbours(id, kind, Direction::Out),
+            |id| targets.contains(&id),
+            |_| true,
+        )
     }
 
     fn route(
         &self,
         from: NodeId,
-        kind: EdgeKind,
+        neighbours: impl Fn(NodeId) -> Vec<NodeId>,
         is_target: impl Fn(NodeId) -> bool,
         allowed: impl Fn(NodeId) -> bool,
     ) -> Option<Vec<NodeId>> {
         let mut previous: HashMap<NodeId, NodeId> = HashMap::new();
         let mut queue = VecDeque::from([from]);
         while let Some(id) = queue.pop_front() {
-            for next in self.neighbours(id, kind, Direction::Out) {
+            for next in neighbours(id) {
                 if is_target(next) {
                     let mut route = vec![next, id];
                     let mut at = id;
@@ -273,11 +289,12 @@ impl Graph {
     }
 
     /// Groups of nodes that can all reach each other, largest first.
+    ///
+    /// Guessed calls are left out, since one wrong guess can invent a cycle.
     pub fn cycles(&self, kind: EdgeKind) -> Vec<Vec<NodeId>> {
-        let mut groups =
-            strong_components(self.nodes.len(), |id| self.neighbours(id, kind, Direction::Out));
-        groups
-            .retain(|g| g.len() > 1 || self.neighbours(g[0], kind, Direction::Out).contains(&g[0]));
+        let next = |id| self.certain_neighbours(id, kind);
+        let mut groups = strong_components(self.nodes.len(), next);
+        groups.retain(|g| g.len() > 1 || next(g[0]).contains(&g[0]));
         for group in &mut groups {
             group.sort_unstable();
         }
@@ -287,8 +304,13 @@ impl Graph {
 
     /// One concrete loop through a group returned by `cycles`, first node repeated at the end.
     pub fn example_loop(&self, group: &[NodeId], kind: EdgeKind) -> Vec<NodeId> {
-        self.route(group[0], kind, |id| id == group[0], |id| group.contains(&id))
-            .unwrap_or_default()
+        self.route(
+            group[0],
+            |id| self.certain_neighbours(id, kind),
+            |id| id == group[0],
+            |id| group.contains(&id),
+        )
+        .unwrap_or_default()
     }
 }
 
@@ -297,7 +319,8 @@ fn is_path_suffix(path: &str, suffix: &str) -> bool {
 }
 
 /// Tarjan's algorithm, written with an explicit stack so deep graphs cannot overflow.
-fn strong_components(count: usize, next: impl Fn(usize) -> Vec<usize>) -> Vec<Vec<usize>> {
+/// Groups come out in dependency order: a group appears after the ones it points to.
+pub fn strong_components(count: usize, next: impl Fn(usize) -> Vec<usize>) -> Vec<Vec<usize>> {
     const NEW: usize = usize::MAX;
     let mut order = vec![NEW; count];
     let mut low = vec![0; count];
@@ -380,6 +403,7 @@ struct Resolver<'g> {
     bindings: Vec<HashMap<&'g str, Binding>>,
     stars: Vec<Vec<usize>>,
     imports: Vec<Vec<(usize, usize)>>,
+    external: Vec<BTreeSet<String>>,
     methods: HashMap<&'g str, Vec<NodeId>>,
 }
 
@@ -392,6 +416,7 @@ impl<'g> Resolver<'g> {
             bindings: Vec::new(),
             stars: Vec::new(),
             imports: Vec::new(),
+            external: Vec::new(),
             methods: HashMap::new(),
         };
         for (_, file) in &graph.files {
@@ -423,8 +448,10 @@ impl<'g> Resolver<'g> {
         let mut bindings: HashMap<&str, Binding> = HashMap::new();
         let mut stars = Vec::new();
         let mut targets = Vec::new();
+        let mut external = BTreeSet::new();
         for import in &graph.files[file].1.imports {
             let module = self.locate(file, &import.module);
+            let known = targets.len();
             if let Some(target) = module {
                 if import.names.is_empty() {
                     targets.push((target, import.line));
@@ -456,10 +483,15 @@ impl<'g> Resolver<'g> {
                     bindings.insert(&item.alias, Binding::Name(target, item.name.clone()));
                 }
             }
+            let is_local = import.module.starts_with(['.', '/']) || import.module.starts_with("@/");
+            if targets.len() == known && !is_local {
+                external.insert(package_name(&import.module));
+            }
         }
         self.bindings.push(bindings);
         self.stars.push(stars);
         self.imports.push(targets);
+        self.external.push(external);
     }
 
     /// Finds the file an import refers to, or `None` for third-party code.
@@ -634,8 +666,14 @@ impl<'g> Resolver<'g> {
         let receiver = receiver.as_str();
         let class = call.caller.and_then(|s| self.enclosing_class(file, s));
         let certain = match receiver {
-            "self" | "cls" | "this" => class.and_then(|c| self.method(c, &call.name, 0)),
-            "super" | "super()" => class.and_then(|c| self.inherited(c, &call.name, 0)),
+            "self" | "cls" | "this" => match class {
+                Some(class) => self.method(class, &call.name, 0),
+                None => self.loose_method(file, &call.name),
+            },
+            // Without a known base class, the method lives outside the repository.
+            "super" | "super()" => {
+                return class.and_then(|c| self.inherited(c, &call.name, 0)).map(|id| (id, false))
+            }
             _ => match self.bindings[file].get(receiver) {
                 Some(Binding::Module(target)) => self.name(*target, &call.name, 0),
                 _ => self
@@ -648,6 +686,15 @@ impl<'g> Resolver<'g> {
             return Some((id, false));
         }
         self.only_method_named(file, &call.name).map(|id| (id, true))
+    }
+
+    /// `this.x()` outside a class, as in `app.x = function () {}` elsewhere in the file.
+    fn loose_method(&self, file: usize, name: &str) -> Option<NodeId> {
+        let symbols = &self.graph.files[file].1.symbols;
+        let found = symbols
+            .iter()
+            .position(|s| s.kind == Kind::Method && s.parent.is_none() && s.name == name)?;
+        Some(self.graph.symbol_node(file, found))
     }
 
     /// A function defined inside the one making the call, or inside its parents.
@@ -701,28 +748,13 @@ fn join(base: &str, relative: &str) -> Option<String> {
     Some(parts.join("/"))
 }
 
-/// Third-party packages a file imports.
-pub fn external_imports(graph: &Graph, file: usize) -> BTreeSet<String> {
-    let resolver_free = &graph.files[file].1;
-    let internal: HashSet<usize> = graph
-        .edges(file, Direction::Out)
-        .iter()
-        .filter(|e| e.kind == EdgeKind::Imports)
-        .map(|e| e.line)
-        .collect();
-    resolver_free
-        .imports
-        .iter()
-        .filter(|i| !internal.contains(&i.line) && !i.module.starts_with(['.', '@', '/']))
-        .map(|i| i.module.split(['.', '/']).next().unwrap_or_default().to_string())
-        .chain(
-            resolver_free
-                .imports
-                .iter()
-                .filter(|i| i.module.starts_with('@') && !i.module.starts_with("@/"))
-                .map(|i| i.module.split('/').take(2).collect::<Vec<_>>().join("/")),
-        )
-        .collect()
+/// `@scope/name/part` gives `@scope/name`, and `os.path` gives `os`.
+fn package_name(module: &str) -> String {
+    if module.starts_with('@') {
+        return module.split('/').take(2).collect::<Vec<_>>().join("/");
+    }
+    let name = module.strip_prefix("node:").unwrap_or(module);
+    name.split(['.', '/']).next().unwrap_or_default().to_string()
 }
 
 #[cfg(test)]
@@ -784,7 +816,7 @@ mod tests {
         ]);
         let app = one(&g, "pkg/app.py");
         assert!(g.neighbours(app, EdgeKind::Imports, Direction::Out).is_empty());
-        assert_eq!(external_imports(&g, app), BTreeSet::from(["json".to_string()]));
+        assert_eq!(g.external[app], BTreeSet::from(["json".to_string()]));
     }
 
     #[test]
