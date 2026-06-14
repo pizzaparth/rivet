@@ -220,6 +220,12 @@ fn look_up<T: Copy>(items: &[(&str, T)], word: &str) -> Option<T> {
     items.iter().find(|i| i.0 == word).map(|i| i.1)
 }
 
+/// True when text starts with a word such as `functions`, so it is meant as CodeDNA.
+pub fn looks_like_query(text: &str) -> bool {
+    let first = text.split_whitespace().next().unwrap_or_default().to_lowercase();
+    look_up(&ENTITIES, &first).is_some()
+}
+
 pub fn parse(source: &str) -> Result<Query, QueryError> {
     let parse = || -> Result<Query, Problem> {
         let tokens = lex(source)?;
