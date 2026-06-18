@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rivet: see what holds your code together</title>
+<meta name="description" content="Rivet maps how the parts of a codebase depend on each other. Ask it questions from the terminal, or explore the map in your browser.">
+<meta name="theme-color" content="#a9c2ae">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%23b93820'/><circle cx='6' cy='6' r='2' fill='%23ffb39f'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders:opsz,wght@10..72,600..900&family=Public+Sans:wght@400..700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <a class="mark" href="#top"><span class="stud" aria-hidden="true"></span>Rivet</a>
+  <a href="https://github.com/pizzaparth/rivet">Source on GitHub</a>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="pitch">
+      <h1>See what holds your code together</h1>
+      <div class="aside">
+        <p>Rivet reads a repository and maps how every file, class and function depends on the rest. It runs on your computer, and your code stays there.</p>
+        <a class="button" href="#install">Install Rivet</a>
+      </div>
+    </div>
+    <div class="yard">
+      <div id="frame" role="group" aria-label="A sample shop app drawn as a steel frame. Each plate is a module, and each beam is an import."></div>
+      <div class="report">
+        <p id="status" aria-live="polite">This is a small shop app. Pull a rivet to see what comes down with it.</p>
+        <button id="restore" type="button" hidden>Put it back</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="ask">
+    <h2>Ask it anything you would ask a colleague</h2>
+    <div class="desk">
+      <div class="questions" role="tablist" aria-label="Example questions" aria-orientation="vertical">
+        <button role="tab" id="q1" aria-controls="answer" aria-selected="true">Which complex functions keep changing?</button>
+        <button role="tab" id="q2" aria-controls="answer" aria-selected="false" tabindex="-1">Who uses this function?</button>
+        <button role="tab" id="q3" aria-controls="answer" aria-selected="false" tabindex="-1">Where do we load config from the environment?</button>
+        <button role="tab" id="q4" aria-controls="answer" aria-selected="false" tabindex="-1">What needs this file?</button>
+        <button role="tab" id="q5" aria-controls="answer" aria-selected="false" tabindex="-1">Which files carry the most risk?</button>
+      </div>
+      <pre id="answer" role="tabpanel" aria-labelledby="q1" tabindex="0"></pre>
+    </div>
+    <p class="note">Real answers from the Flask repository, trimmed to fit.</p>
+  </section>
+
+  <section class="map">
+    <div class="map-text">
+      <h2>Then walk around inside it</h2>
+      <p><code>rivet serve</code> opens the whole map in your browser. Bigger circles hold more code. Brighter ones are complicated and change often. Orange lines are files that import each other in a loop.</p>
+      <p>Drag the date back to watch the project grow from its first commit, or open a file to see how its functions call each other.</p>
+    </div>
+    <img src="dashboard.jpg" width="1456" height="828" loading="lazy" alt="Rivet's dashboard showing the Flask repository as a graph of connected modules, with a list of its busiest files.">
+  </section>
+
+  <section class="parts">
+    <h2>Parts list</h2>
+    <table>
+      <thead><tr><th scope="col">Command</th><th scope="col">What it tells you</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">rivet deps</th><td>What a file needs, what needs it, and which files everything passes through</td></tr>
+        <tr><th scope="row">rivet callers</th><td>Every place that calls a function, with line numbers</td></tr>
+        <tr><th scope="row">rivet path</th><td>The shortest route from one function to another</td></tr>
+        <tr><th scope="row">rivet cycles</th><td>Files that import each other in a loop, and functions that call themselves</td></tr>
+        <tr><th scope="row">rivet hotspots</th><td>Complicated files that change often, ranked by risk</td></tr>
+        <tr><th scope="row">rivet owners</th><td>Who has worked on each file the most</td></tr>
+        <tr><th scope="row">rivet debt</th><td>Tangled functions, oversized classes, copied code and code nobody uses</td></tr>
+        <tr><th scope="row">rivet layers</th><td>The layers your folders fall into, from top to bottom</td></tr>
+        <tr><th scope="row">rivet search</th><td>Functions that match a plain description of what they do</td></tr>
+        <tr><th scope="row">rivet query</th><td>Anything else, in a small language called CodeDNA</td></tr>
+        <tr><th scope="row">rivet scan</th><td>Files left open, and user input that reaches a dangerous call</td></tr>
+        <tr><th scope="row">rivet check</th><td>Whether the code still follows the rules you wrote down</td></tr>
+      </tbody>
+    </table>
+    <p class="note">Reads Python, JavaScript and TypeScript.</p>
+  </section>
+
+  <section class="install" id="install">
+    <h2>Put it on your own code</h2>
+    <ol>
+      <li>
+        <p>Install it. You need Rust and Git.</p>
+        <div class="command"><code>cargo install --git https://github.com/pizzaparth/rivet</code><button type="button" data-copy>Copy</button></div>
+      </li>
+      <li>
+        <p>Go to a repository and open the map.</p>
+        <div class="command"><code>rivet serve --open</code><button type="button" data-copy>Copy</button></div>
+      </li>
+      <li>
+        <p>Ask your first question.</p>
+        <div class="command"><code>rivet query 'functions where complexity &gt; 10 sort by churn'</code><button type="button" data-copy>Copy</button></div>
+      </li>
+    </ol>
+  </section>
+</main>
+
+<footer>
+  <p>Rivet is a hobby project by Parth Pancholi.</p>
+  <a href="https://github.com/pizzaparth/rivet">Source on GitHub</a>
+</footer>
+<script src="script.js"></script>
+</body>
+</html>
