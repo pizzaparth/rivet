@@ -45,7 +45,7 @@ src/
   scan.rs       leak and taint checks
   server.rs     local dashboard server
 ui/             dashboard files, embedded at compile time
-site/           landing page
+site/           landing page (React, Vite, Three.js)
 tests/          end-to-end tests and small fixture repos
 ```
 
@@ -194,6 +194,22 @@ Tasks:
 - [x] Try Rivet on a real open-source repository
 - [x] Tag `v0.1.0` and publish a GitHub release with a binary
 
+### Phase 9: Landing page redesign
+
+Goal: replace the first page with one that is worth showing to people.
+
+The page opens on a slab of steel cut from Flask's own files. Scrolling takes it apart,
+draws the imports, colours each file by risk, and pulls one out. The colours follow
+heated steel: straw, bronze, purple, blue.
+
+Tasks:
+
+- [x] React and Vite project in `site/`
+- [x] Scroll-driven 3D slab built from real Flask data
+- [x] Question explorer over real functions
+- [x] Dashboard and terminal sections
+- [x] Check phone and desktop widths, frame rate and reduced motion
+
 ## Parked ideas
 
 These are in the original idea file and can come after the first release:
@@ -215,3 +231,4 @@ These are in the original idea file and can come after the first release:
 | 2026-12-23 | Phase 6: dashboard with graph, heatmap, timeline, debt report and question bar |
 | 2026-12-23 | Phase 7: README and landing page, checked at desktop and phone widths |
 | 2026-12-23 | Phase 8: tried on Django (2,986 files, indexed in under a second), released v0.1.0 |
+| 2026-12-23 | Phase 9: landing page rebuilt with React and Three.js |
