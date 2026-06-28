@@ -5,6 +5,7 @@ import { Component, lazy, Suspense, useRef, useState } from 'react'
 import { COMMANDS } from './commands.js'
 import Explorer from './Explorer.jsx'
 import { dependents } from './layout.js'
+import Liquid from './Liquid.jsx'
 
 const Slab = lazy(() => import('./Slab.jsx'))
 
@@ -60,7 +61,7 @@ function Story() {
         <div className="beat">
           <div className="say">
             <h2>Every file is a part</h2>
-            <p>This slab is Flask, the Python web framework. Each block is one of its files. Bigger blocks hold more code, and higher ones hold more complicated code.</p>
+            <p>That ball was Flask, the Python web framework, with one piece for each of its 389 functions. Here they land in the 24 files they live in. Bigger blocks hold more code, and higher ones hold more complicated code.</p>
           </div>
         </div>
         <div className="beat">
@@ -95,6 +96,7 @@ function Dashboard() {
   const scale = useTransform(scrollYProgress, [0, 1], still ? [1, 1] : [0.86, 1])
   return (
     <section className="band">
+      <Liquid />
       <div className="wrap band-text">
         <h2>Open the whole map in your browser</h2>
         <p>Run <code>rivet serve</code> and walk through your own repository. Open a file to see how its functions call each other. Drag the date back to watch the project grow.</p>

@@ -210,6 +210,20 @@ Tasks:
 - [x] Dashboard and terminal sections
 - [x] Check phone and desktop widths, frame rate and reduced motion
 
+### Phase 10: One look for the site and the dashboard
+
+Goal: the dashboard uses the same steel, type and colours as the landing page, and the
+landing page opens with more energy.
+
+Tasks:
+
+- [x] Dashboard restyled: files are riveted blocks, functions are rivets, colour means risk
+- [x] Mona Sans built into the binary, so the dashboard still works offline
+- [x] Graph layout can no longer diverge, which used to freeze the page on very large projects
+- [x] New hero: one metal piece per function around a molten core, landing in its file on scroll
+- [x] Liquid metal shader behind the dashboard screenshot
+- [x] New dashboard screenshot for the site and README
+
 ## Parked ideas
 
 These are in the original idea file and can come after the first release:
@@ -232,3 +246,4 @@ These are in the original idea file and can come after the first release:
 | 2026-12-23 | Phase 7: README and landing page, checked at desktop and phone widths |
 | 2026-12-23 | Phase 8: tried on Django (2,986 files, indexed in under a second), released v0.1.0 |
 | 2026-12-23 | Phase 9: landing page rebuilt with React and Three.js |
+| 2026-12-23 | Phase 10: dashboard restyled to match the site, new hero, liquid band |
