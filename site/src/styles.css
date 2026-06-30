@@ -33,10 +33,10 @@ header {
 .mark { display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 760; font-stretch: 125%; letter-spacing: -0.03em; text-decoration: none; }
 .mark i { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 32% 28%, #fff8, #fff0 42%), var(--temper); }
 
-/* ---- the slab ---- */
+/* ---- the 3D story ---- */
 .story { position: relative; background: linear-gradient(#e4e8ec, #cdd3db 60vh, #d6dbe2 calc(100% - 60vh), var(--paper)); }
 .stage { position: sticky; top: 0; height: 100vh; height: 100lvh; }
-.slab { position: absolute; inset: 0; }
+.scene { position: absolute; inset: 0; }
 .beats { position: relative; z-index: 2; margin-top: -100vh; margin-top: -100lvh; pointer-events: none; }
 .beats a, .beats button, .beats code { pointer-events: auto; }
 .beat { display: flex; align-items: center; min-height: 100vh; min-height: 100lvh; padding: 0 var(--gutter); }

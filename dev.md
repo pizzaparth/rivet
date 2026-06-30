@@ -221,6 +221,7 @@ Tasks:
 - [x] Mona Sans built into the binary, so the dashboard still works offline
 - [x] Graph layout can no longer diverge, which used to freeze the page on very large projects
 - [x] New hero: one metal piece per function around a molten core, landing in its file on scroll
+- [x] Scroll story rebuilt: the same pieces become file clusters, linked threads, a risk mountain, and a pulled file
 - [x] Liquid metal shader behind the dashboard screenshot
 - [x] New dashboard screenshot for the site and README
 
@@ -248,3 +249,4 @@ These are in the original idea file and can come after the first release:
 | 2026-12-23 | Phase 9: landing page rebuilt with React and Three.js |
 | 2026-12-23 | Phase 10: dashboard restyled to match the site, new hero, liquid band |
 | 2026-12-23 | Released v0.1.1 with the new dashboard and the large-graph fix |
+| 2026-12-23 | Scroll story rebuilt so one set of pieces changes shape all the way down |

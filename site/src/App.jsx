@@ -4,15 +4,15 @@ import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } fr
 import { Component, lazy, Suspense, useRef, useState } from 'react'
 import { COMMANDS } from './commands.js'
 import Explorer from './Explorer.jsx'
-import { dependents } from './layout.js'
+import { dependents } from './files.js'
 import Liquid from './Liquid.jsx'
 
-const Slab = lazy(() => import('./Slab.jsx'))
+const Scene = lazy(() => import('./Scene.jsx'))
 
 const REPO = 'https://github.com/pizzaparth/rivet'
 const INSTALL = `cargo install --git ${REPO}`
 
-/** Without WebGL the story still reads well, just without the slab. */
+/** Without WebGL the story still reads well, just without the 3D scene. */
 class Optional extends Component {
   state = { failed: false }
   static getDerivedStateFromError() {
@@ -48,7 +48,7 @@ function Story() {
   return (
     <section className="story" ref={ref}>
       <div className="stage">
-        <Optional><Suspense fallback={null}><Slab progress={scrollYProgress} /></Suspense></Optional>
+        <Optional><Suspense fallback={null}><Scene progress={scrollYProgress} /></Suspense></Optional>
       </div>
       <div className="beats">
         <div className="beat hero">
@@ -61,7 +61,7 @@ function Story() {
         <div className="beat">
           <div className="say">
             <h2>Every file is a part</h2>
-            <p>That ball was Flask, the Python web framework, with one piece for each of its 389 functions. Here they land in the 24 files they live in. Bigger blocks hold more code, and higher ones hold more complicated code.</p>
+            <p>That ball was Flask, the Python web framework, with one piece for each of its 389 functions. Now they gather by file. Each cluster is one of 24 files, and longer pieces are more complicated functions.</p>
           </div>
         </div>
         <div className="beat">
@@ -73,7 +73,7 @@ function Story() {
         <div className="beat">
           <div className="say">
             <h2>Heat shows where it hurts</h2>
-            <p>Steel turns straw, bronze, purple, then blue as it gets hotter. Here, blue marks complicated code that changes all the time. Fix that first.</p>
+            <p>Steel turns straw, bronze, purple, then blue as it gets hotter. Here every function is ranked, and the blue peak is complicated code that changes all the time. Fix that first.</p>
             <div className="scale" aria-hidden="true"><span>Calm</span><i /><span>Risky</span></div>
           </div>
         </div>
@@ -188,5 +188,5 @@ export default function App() {
       </footer>
     </>
   )
-  return still ? page : <ReactLenis root options={{ lerp: 0.12 }}>{page}</ReactLenis>
+  return still ? page : <ReactLenis root options={{ lerp: 0.05, wheelMultiplier: 0.6 }}>{page}</ReactLenis>
 }
