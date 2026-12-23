@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rivet</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%23e2502f'/><circle cx='6' cy='6' r='2' fill='%23ffb39f'/></svg>">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1><span class="stud" aria-hidden="true"></span><span id="project">Rivet</span></h1>
+  <form id="ask" role="search">
+    <label for="question" class="hidden">Ask about the code</label>
+    <input id="question" autocomplete="off" spellcheck="false"
+      placeholder="functions where complexity > 10, or plain words like: parse the config file">
+    <button type="submit">Ask</button>
+  </form>
+  <nav aria-label="Views">
+    <button data-view="graph" aria-pressed="true">Graph</button>
+    <button data-view="heat" aria-pressed="false">Heatmap</button>
+    <button data-view="time" aria-pressed="false">Timeline</button>
+    <button data-view="debt" aria-pressed="false">Debt</button>
+  </nav>
+</header>
+
+<main>
+  <section id="graph" class="view" aria-label="Dependency graph">
+    <canvas id="canvas" tabindex="0" aria-label="Module graph. Use the question bar to reach modules by keyboard."></canvas>
+    <div class="corner top">
+      <button id="back" hidden>Back to all modules</button>
+      <label><input type="checkbox" id="tests"> Show tests</label>
+      <label><input type="checkbox" id="only-cycles"> Only cycles</label>
+      <button id="fit">Fit to screen</button>
+    </div>
+    <div class="corner bottom">
+      <div class="legend">
+        <span>Quiet</span><span class="ramp" aria-hidden="true"></span><span>Hotspot</span>
+        <span class="cycle-key" aria-hidden="true"></span><span>Import cycle</span>
+      </div>
+      <div class="scrub" id="scrub">
+        <label for="month">As of <output id="month-name"></output></label>
+        <input type="range" id="month" min="0" value="0">
+      </div>
+    </div>
+  </section>
+
+  <section id="heat" class="view" aria-label="Heatmap" hidden>
+    <p class="lead">Each block is a module. Bigger means more lines. Brighter means complex code that changes often.</p>
+    <div id="treemap"></div>
+    <table id="hot-table"></table>
+  </section>
+
+  <section id="time" class="view" aria-label="Timeline" hidden>
+    <div id="charts"></div>
+  </section>
+
+  <section id="debt" class="view" aria-label="Technical debt" hidden></section>
+
+  <aside id="panel" aria-live="polite"></aside>
+</main>
+<div id="tip" role="status" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>

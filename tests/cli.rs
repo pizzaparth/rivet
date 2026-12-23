@@ -1,8 +1,10 @@
 //! Runs the real binary on copies of the fixture repositories.
 
 use std::fs;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpStream;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 
 /// A temporary copy of a fixture, removed when the test ends.
 struct Repo(PathBuf);
@@ -190,4 +192,39 @@ query = "functions where name = factorial"
     for expected in ["limits.complexity", "limits.cycles", "lowest layer", "No printing helpers"] {
         assert!(text.contains(expected), "missing {expected} in {text}");
     }
+}
+
+#[test]
+fn dashboard_answers_local_requests_only() {
+    let repo = Repo::new("shop", "serve");
+    let mut server = Command::new(env!("CARGO_BIN_EXE_rivet"))
+        .arg("-C")
+        .arg(&repo.0)
+        .args(["serve", "--port", "0"])
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut line = String::new();
+    BufReader::new(server.stdout.take().unwrap()).read_line(&mut line).unwrap();
+    let address = line.split("http://").nth(1).unwrap().split(' ').next().unwrap().to_string();
+    let get = |path: &str, host: &str| {
+        let mut stream = TcpStream::connect(&address).unwrap();
+        write!(stream, "GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n").unwrap();
+        let mut text = String::new();
+        stream.read_to_string(&mut text).unwrap();
+        text
+    };
+    let page = get("/", &address);
+    let graph = get("/api/graph", &address);
+    let answer = get("/api/ask?q=functions%20where%20complexity%20%3E%203", &address);
+    let missing = get("/api/module?id=99999", &address);
+    let foreign = get("/api/graph", "evil.example");
+    server.kill().unwrap();
+    server.wait().unwrap();
+
+    assert!(page.contains("<title>Rivet</title>"));
+    assert!(graph.contains("shop/cart.py"));
+    assert!(answer.contains("Cart.total") && !answer.contains("discounted"));
+    assert!(missing.starts_with("HTTP/1.1 404"));
+    assert!(foreign.starts_with("HTTP/1.1 403"));
 }

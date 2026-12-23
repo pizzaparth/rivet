@@ -8,6 +8,7 @@ mod query;
 mod rules;
 mod scan;
 mod search;
+mod server;
 
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -85,6 +86,14 @@ enum Command {
     Scan,
     /// Check the rules in rivet.toml, and fail when one is broken
     Check,
+    /// Open the dashboard on this computer
+    Serve {
+        #[arg(short, long, default_value_t = 4747)]
+        port: u16,
+        /// Open the page in your browser
+        #[arg(long)]
+        open: bool,
+    },
 }
 
 fn main() -> Result<()> {
@@ -156,6 +165,7 @@ fn run(cli: &Cli, out: &mut String) -> Result<()> {
         Command::Layers => layers(cli, out),
         Command::Scan => scan_report(cli, out),
         Command::Check => check(cli, out),
+        Command::Serve { port, open } => server::serve(&cli.repo, *port, *open),
     }
 }
 

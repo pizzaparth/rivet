@@ -168,11 +168,11 @@ Goal: `rivet serve` opens a local page that makes the graph easy to explore.
 
 Tasks:
 
-- [ ] API
-- [ ] Graph view and detail panel
-- [ ] Heatmap
-- [ ] Timeline and debt report
-- [ ] Query bar
+- [x] API
+- [x] Graph view and detail panel
+- [x] Heatmap
+- [x] Timeline and debt report
+- [x] Query bar
 
 ### Phase 7: README and landing page
 
@@ -212,3 +212,4 @@ These are in the original idea file and can come after the first release:
 | 2026-12-23 | Plan written |
 | 2026-12-23 | Phases 1 to 3: parser, index, code graph, analysis and Git history. Tried on Flask, Express and Zustand |
 | 2026-12-23 | Phases 4 and 5: CodeDNA, search, layers, `rivet.toml` rules and static checks |
+| 2026-12-23 | Phase 6: dashboard with graph, heatmap, timeline, debt report and question bar |
