@@ -247,3 +247,4 @@ These are in the original idea file and can come after the first release:
 | 2026-12-23 | Phase 8: tried on Django (2,986 files, indexed in under a second), released v0.1.0 |
 | 2026-12-23 | Phase 9: landing page rebuilt with React and Three.js |
 | 2026-12-23 | Phase 10: dashboard restyled to match the site, new hero, liquid band |
+| 2026-12-23 | Released v0.1.1 with the new dashboard and the large-graph fix |

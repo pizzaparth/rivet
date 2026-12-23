@@ -1,6 +1,6 @@
 [package]
 name = "rivet"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "See how your code holds together: a local code graph, query language and dashboard."
 authors = ["Parth Pancholi"]
