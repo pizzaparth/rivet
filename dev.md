@@ -63,12 +63,12 @@ Goal: `rivet index .` turns a repository into a saved list of files and symbols.
 
 Tasks:
 
-- [ ] Project scaffold and CLI skeleton
-- [ ] Data model
-- [ ] Python extractor
-- [ ] JavaScript and TypeScript extractor
-- [ ] Incremental indexing
-- [ ] `rivet index` and `rivet stats`
+- [x] Project scaffold and CLI skeleton
+- [x] Data model
+- [x] Python extractor
+- [x] JavaScript and TypeScript extractor
+- [x] Incremental indexing
+- [x] `rivet index` and `rivet stats`
 
 ### Phase 2: Graph and analysis
 
@@ -86,12 +86,12 @@ Goal: answer "what depends on this?" and "what is wrong here?".
 
 Tasks:
 
-- [ ] Graph structure and traversal
-- [ ] Import and call resolution
-- [ ] Cycles and recursion
-- [ ] Coupling and transitive dependencies
-- [ ] Dead code, duplicates and oversized classes
-- [ ] `rivet cycles`, `rivet deps`, `rivet callers`, `rivet path`, `rivet debt`
+- [x] Graph structure and traversal
+- [x] Import and call resolution
+- [x] Cycles and recursion
+- [x] Coupling and transitive dependencies
+- [x] Dead code, duplicates and oversized classes
+- [x] `rivet cycles`, `rivet deps`, `rivet callers`, `rivet path`, `rivet debt`
 
 ### Phase 3: Git history
 
@@ -105,10 +105,10 @@ Goal: show which parts of the code move the most, and who works on them.
 
 Tasks:
 
-- [ ] Log parser
-- [ ] Churn and ownership
-- [ ] Monthly timeline
-- [ ] `rivet hotspots` and `rivet owners`
+- [x] Log parser
+- [x] Churn and ownership
+- [x] Monthly timeline
+- [x] `rivet hotspots` and `rivet owners`
 
 ### Phase 4: CodeDNA
 
@@ -207,3 +207,4 @@ These are in the original idea file and can come after the first release:
 | Date | Work |
 |---|---|
 | 2026-12-23 | Plan written |
+| 2026-12-23 | Phases 1 to 3: parser, index, code graph, analysis and Git history. Tried on Flask, Express and Zustand |
