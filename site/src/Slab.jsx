@@ -4,6 +4,7 @@ import { useReducedMotion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { blocks, dependents, GLOBALS, imports } from './layout.js'
+import Shell from './Shell.jsx'
 import { temper } from './temper.js'
 
 const { damp, lerp, smoothstep, clamp } = THREE.MathUtils
@@ -20,7 +21,7 @@ const heatColors = blocks.map((b) =>
 
 /** Camera for each beat of the story: position, target, and where the slab sits on screen. */
 const SHOTS = [
-  { at: [-5.4, 6.3, 9.6], to: [0, 0, 0], x: 0.17, y: 0.2 },
+  { at: [-4.6, 4.4, 12.4], to: [0, 1.75, 0], x: 0.245, y: 0.0 },
   { at: [10.6, 9.4, 13.0], to: [0, 0.5, 0], x: 0.19, y: 0.02 },
   { at: [-2.4, 9.6, 17.0], to: [0, 0.9, 0], x: 0.19, y: 0.03 },
   { at: [-8.6, 13.6, 11.6], to: [0, 0.4, 0], x: 0.19, y: 0.0 },
@@ -88,7 +89,6 @@ function Scene({ progress, compact, frame }) {
   const rods = useRef()
   const world = useRef()
   const beat = useRef(0)
-  const born = useRef(still ? 10 : 0)
   const [hovered, setHovered] = useState(null)
   const [act, setAct] = useState(0)
   const tools = useMemo(() => ({
@@ -101,15 +101,14 @@ function Scene({ progress, compact, frame }) {
     const delta = Math.min(rawDelta, 0.05)
     const target = progress.get() * (SHOTS.length - 1)
     beat.current = still ? target : damp(beat.current, target, 5.5, delta)
-    born.current += delta
     const s = beat.current
     const now = Math.round(s)
     if (now !== act) setAct(now)
 
-    const apart = smoothstep(s, 0.12, 0.95)
+    const apart = smoothstep(s, 0.45, 1)
     const linked = smoothstep(s, 1.2, 2.0)
-    // The page opens on hot metal, which cools as the slab comes apart and heats again later.
-    const opening = 1 - smoothstep(s, 0.15, 0.85)
+    // Blocks grow where the hero's pieces land. They arrive hot, cool down, and heat again later.
+    const opening = 1 - smoothstep(s, 0.62, 1)
     const hot = Math.max(opening, smoothstep(s, 2.25, 2.95) * (1 - smoothstep(s, 3.1, 3.6)))
     const pull = smoothstep(s, 3.3, 3.95)
     const time = state.clock.elapsedTime
@@ -118,9 +117,9 @@ function Scene({ progress, compact, frame }) {
       const group = groups.current[i]
       const material = materials.current[i]
       if (!group || !material) return
-      // On load the blocks drop into the slab one after another.
-      const fall = clamp((born.current - 0.15 - i * 0.032) / 0.75, 0, 1)
-      const drop = (1 - fall) ** 3 * 5
+      const landed = smoothstep(s, 0.36 + (i % 7) * 0.03, 0.7 + (i % 7) * 0.03)
+      group.visible = landed > 0.001
+      group.scale.setScalar(Math.max(0.001, landed))
       const leans = dependents.has(i)
       const isPulled = i === GLOBALS
       const spread = 1 + apart * 0.3
@@ -128,7 +127,7 @@ function Scene({ progress, compact, frame }) {
       const raise = isPulled ? 1.7 : leans ? 0.5 : -0.35
       group.position.set(
         block.x * spread,
-        apart * block.lift * 1.5 + drop + sway + pull * raise + (hovered === i ? 0.1 : 0),
+        apart * block.lift * 1.5 + sway + pull * raise + (hovered === i ? 0.1 : 0),
         block.z * spread,
       )
       group.rotation.x = pull * (leans ? 0.13 * Math.sign(block.z || 1) : 0)
@@ -177,7 +176,7 @@ function Scene({ progress, compact, frame }) {
     // Narrow screens stand further back and keep the slab in the upper half.
     const shot = shotAt(s)
     const aspect = size.width / size.height
-    const back = compact ? lerp(2.35, 1.95, clamp(s, 0, 1)) : clamp(1.75 / aspect, 0.95, 1.5)
+    const back = compact ? lerp(2.05, 1.95, clamp(s, 0, 1)) : clamp(1.75 / aspect, 0.95, 1.5)
     const drift = still ? 0 : 1
     camera.position.set(
       shot.at[0] * back + state.pointer.x * 0.5 * drift,
@@ -186,7 +185,7 @@ function Scene({ progress, compact, frame }) {
     )
     camera.lookAt(...shot.to)
     const x = compact ? 0 : shot.x
-    const y = compact ? lerp(0.05, -0.18, clamp(s, 0, 1)) : shot.y
+    const y = compact ? lerp(0.03, -0.18, clamp(s, 0, 1)) : shot.y
     camera.setViewOffset(size.width, size.height, -x * size.width, -y * size.height, size.width, size.height)
   })
 
@@ -195,6 +194,7 @@ function Scene({ progress, compact, frame }) {
 
   return (
     <group ref={world}>
+      <Shell beat={beat} still={still} compact={compact} />
       {blocks.map((block, i) => (
         <Block
           key={block.id}
@@ -217,6 +217,7 @@ function Scene({ progress, compact, frame }) {
       ))}
       <instancedMesh ref={rods} args={[rodGeometry, rodMaterial, imports.length * STEPS]} frustumCulled={false} />
       <ContactShadows position={[0, -0.75, 0]} scale={20} far={4.5} blur={2.6} opacity={0.5} resolution={compact ? 256 : 512} color="#2b3140" />
+      <directionalLight position={[-6, 1, 7]} intensity={1.1} />
       {/* A photo studio: big soft boxes give brushed metal its long highlights. */}
       <Environment resolution={256} frames={1}>
         <color attach="background" args={['#878f9b']} />
