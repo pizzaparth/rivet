@@ -6,7 +6,7 @@ Rivet reads a repository and maps how every file, class and function depends on 
 rest. Ask it questions from the terminal, or explore the map in your browser. Everything
 runs on your computer.
 
-![The Rivet dashboard showing the Flask repository](site/dashboard.jpg)
+![The Rivet dashboard showing the Flask repository](site/public/dashboard.jpg)
 
 ## Install
 
@@ -145,7 +145,13 @@ cargo test
 cargo run -- -C path/to/a/repo serve
 ```
 
-The landing page is in `site/`. Open `site/index.html` to see it.
+The landing page is in `site/`. It uses React, Three.js and Motion:
+
+```sh
+cd site
+npm install
+npm run dev
+```
 
 ---
 
