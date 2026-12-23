@@ -1,0 +1,209 @@
+# Rivet: development plan
+
+Rivet is a personal hobby project by Parth Pancholi. It reads a source repository,
+builds a graph of its code, and answers questions about it from the command line or
+a local dashboard.
+
+This file is the working plan. Tasks are ticked as they are finished.
+
+## Ground rules
+
+- **Lightweight.** One small binary, few dependencies, no services to run.
+- **Functional.** Each phase ends with something that can be used.
+- **Local and free.** No paid APIs, no hosted indexing, no telemetry.
+- **Own core.** The graph, the analysis algorithms, the query language and the
+  repository model are written in this repo. Libraries handle parsing and plumbing.
+
+## Stack
+
+| Part | Choice | Reason |
+|---|---|---|
+| Core | Rust | Single fast binary, good fit for syntax trees |
+| Parsing | tree-sitter | Several languages behind one API, tolerates broken code |
+| Languages | Python, JavaScript, TypeScript | Common, and similar enough to share logic |
+| Index | One JSON file, `.rivet/index.json` | No database needed at this size |
+| Git data | The installed `git` command | Avoids linking a Git library |
+| CLI | `clap` | Standard argument parsing and help text |
+| Server | `tiny_http` | Small, no async runtime |
+| Dashboard | Plain HTML, CSS and JS, embedded in the binary | No frontend build step |
+| Search | TF-IDF over names, comments and code words | Runs locally with no model download |
+
+## Layout
+
+```
+src/
+  main.rs       command-line entry point
+  model.rs      files, symbols, and the saved index
+  parse.rs      tree-sitter parsing for each language
+  index.rs      walking the repo, incremental updates, saving and loading
+  graph.rs      nodes, edges, traversal, cycle detection
+  analyze.rs    complexity, coupling, duplicates, dead code
+  history.rs    churn, owners, timeline
+  query.rs      CodeDNA lexer, parser and evaluator
+  search.rs     search by behaviour
+  rules.rs      rivet.toml rules and layers
+  server.rs     local dashboard server
+ui/             dashboard files, embedded at compile time
+site/           landing page
+tests/          end-to-end tests and small fixture repos
+```
+
+## Build order
+
+### Phase 1: Parse and index
+
+Goal: `rivet index .` turns a repository into a saved list of files and symbols.
+
+1. Walk the repository and respect `.gitignore`.
+2. Pick a grammar from the file extension and parse the file.
+3. Extract functions, methods, classes and interfaces with their line ranges.
+4. Extract imports and call sites, keeping the enclosing function of each call.
+5. Hash each file. On the next run, parse only the files whose hash changed.
+6. Save everything to `.rivet/index.json`.
+
+Tasks:
+
+- [ ] Project scaffold and CLI skeleton
+- [ ] Data model
+- [ ] Python extractor
+- [ ] JavaScript and TypeScript extractor
+- [ ] Incremental indexing
+- [ ] `rivet index` and `rivet stats`
+
+### Phase 2: Graph and analysis
+
+Goal: answer "what depends on this?" and "what is wrong here?".
+
+1. Store nodes in a `Vec` and refer to them by integer ID. Edges are typed:
+   contains, imports, calls, inherits.
+2. Resolve imports to files, then calls to symbols. Look in the same class first,
+   then the same file, then imported names, then a unique match in the repository.
+3. Find cycles with Tarjan's strongly connected components algorithm.
+4. Compute cyclomatic complexity during parsing by counting branches.
+5. Compute fan-in and fan-out per module, plus transitive dependencies.
+6. Find functions that nothing calls, skipping likely entry points.
+7. Find duplicates by hashing normalised function bodies.
+
+Tasks:
+
+- [ ] Graph structure and traversal
+- [ ] Import and call resolution
+- [ ] Cycles and recursion
+- [ ] Coupling and transitive dependencies
+- [ ] Dead code, duplicates and oversized classes
+- [ ] `rivet cycles`, `rivet deps`, `rivet callers`, `rivet path`, `rivet debt`
+
+### Phase 3: Git history
+
+Goal: show which parts of the code move the most, and who works on them.
+
+1. Read `git log --numstat` once and parse it.
+2. Count commits and changed lines per file. This is the churn value.
+3. Work out the main contributor of each file.
+4. Group activity by month for the timeline.
+5. Rank hotspots by complexity multiplied by churn.
+
+Tasks:
+
+- [ ] Log parser
+- [ ] Churn and ownership
+- [ ] Monthly timeline
+- [ ] `rivet hotspots` and `rivet owners`
+
+### Phase 4: CodeDNA
+
+Goal: a small, readable language for asking questions about code.
+
+```
+functions where complexity > 10 and churn > 5
+functions where calls "db.query"
+modules where in_cycle
+classes where lines > 200 sort by lines desc limit 10
+```
+
+1. Write a lexer that produces tokens with positions.
+2. Write a recursive-descent parser that builds a small syntax tree. Support `and`,
+   `or`, `not`, parentheses, comparisons, `sort by` and `limit`.
+3. Evaluate the tree against the graph.
+4. Point at the exact column when a query has a mistake.
+
+Tasks:
+
+- [ ] Lexer and parser
+- [ ] Evaluator
+- [ ] Clear error messages
+- [ ] `rivet query`, with `--json` output
+
+### Phase 5: Search, rules and light static checks
+
+Goal: find code by what it does, and keep the architecture tidy.
+
+1. Split identifiers into words, so `parseHttpHeader` becomes `parse http header`.
+2. Rank functions with TF-IDF and cosine similarity. Reuse the same vectors to find
+   similar functions.
+3. Infer layers from the direction of dependencies.
+4. Read `rivet.toml`, which can define forbidden dependencies, limits, and custom
+   rules written as CodeDNA queries.
+5. Flag files opened without being closed, and user input that reaches a dangerous
+   call within the same function.
+
+Tasks:
+
+- [ ] `rivet search` and `rivet similar`
+- [ ] `rivet layers`
+- [ ] `rivet check`, with a failing exit code for CI
+- [ ] Resource leak and taint checks
+
+### Phase 6: Dashboard
+
+Goal: `rivet serve` opens a local page that makes the graph easy to explore.
+
+1. Serve a small JSON API on `127.0.0.1` only.
+2. Draw the module graph on a canvas with a force layout. Click a module to open its
+   functions. Mark cycles in red.
+3. Draw a treemap where size is lines of code and colour is hotspot score.
+4. Show the monthly timeline and the technical debt report.
+5. Keep a CodeDNA query bar visible at the top.
+
+Tasks:
+
+- [ ] API
+- [ ] Graph view and detail panel
+- [ ] Heatmap
+- [ ] Timeline and debt report
+- [ ] Query bar
+
+### Phase 7: README and landing page
+
+Goal: explain the project well to someone who has never seen it.
+
+Tasks:
+
+- [ ] README with install steps, commands and examples
+- [ ] Landing page in `site/`, frontend only, with its own visual identity
+- [ ] Check the page on desktop and mobile widths
+
+### Phase 8: Release
+
+Goal: publish v0.1.0.
+
+Tasks:
+
+- [ ] All tests, `clippy` and `rustfmt` pass
+- [ ] Try Rivet on a real open-source repository
+- [ ] Tag `v0.1.0` and publish a GitHub release with a binary
+
+## Parked ideas
+
+These are in the original idea file and can come after the first release:
+
+- Editor integration through a language server
+- WebAssembly plugins for more languages
+- Data-flow analysis across functions
+- Search with a local embedding model
+
+## Progress log
+
+| Date | Work |
+|---|---|
+| 2026-12-23 | Plan written |
