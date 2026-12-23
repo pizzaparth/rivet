@@ -27,15 +27,35 @@ let selected = null;
 
 // ---- colour ----
 
-const RAMP = [[76, 100, 87], [165, 154, 88], [240, 194, 85]];
+/** Steel turns straw, bronze, purple, then blue as it heats. Here, heat means risk. */
+const TEMPER = [
+  [0, [196, 202, 210]], [0.22, [226, 196, 122]], [0.45, [190, 112, 52]],
+  [0.7, [134, 50, 112]], [1, [58, 88, 214]],
+];
 
-function heat(score) {
-  // The square root keeps one huge hotspot from flattening all the others.
-  const t = Math.sqrt(score / maxScore) * (RAMP.length - 1);
-  const i = Math.min(Math.floor(t), RAMP.length - 2);
-  const mix = RAMP[i].map((c, k) => Math.round(c + (RAMP[i + 1][k] - c) * (t - i)));
-  return { css: `rgb(${mix})`, dark: 0.3 * mix[0] + 0.59 * mix[1] + 0.11 * mix[2] < 120 };
+function temper(t) {
+  const at = Math.min(1, Math.max(0, t));
+  const i = Math.max(1, TEMPER.findIndex(([stop]) => at <= stop));
+  const [from, a] = TEMPER[i - 1], [to, b] = TEMPER[i];
+  return a.map((c, k) => c + (b[k] - c) * ((at - from) / (to - from)));
 }
+
+const css = (color) => `rgb(${color.map(Math.round)})`;
+const mix = (color, target, amount) => color.map((c, i) => c + (target[i] - c) * amount);
+const WHITE = [255, 255, 255], SHADE = [16, 20, 34];
+
+/** The shades that make a flat colour look like lit metal. */
+function metal(t) {
+  const color = temper(t);
+  return {
+    css: css(color), light: css(mix(color, WHITE, 0.52)), pale: css(mix(color, WHITE, 0.24)),
+    deep: css(mix(color, SHADE, 0.26)), edge: css(mix(color, SHADE, 0.45)),
+    dark: 0.3 * color[0] + 0.59 * color[1] + 0.11 * color[2] < 138,
+  };
+}
+
+// The square root keeps one huge hotspot from flattening all the others.
+const heat = (score) => metal(Math.sqrt(score / maxScore));
 
 // ---- tooltip ----
 
@@ -69,12 +89,12 @@ function setScene(nodes, edges) {
     ? Map.groupBy(nodes, (n) => n.group)
     : nodes.reduce((m, n) => m.set(n.group, [...(m.get(n.group) ?? []), n]), new Map());
   // Start folders around a circle, so related modules settle close together.
-  const ring = 40 * Math.sqrt(nodes.length);
+  const ring = 58 * Math.sqrt(nodes.length);
   let g = 0;
   for (const members of groups.values()) {
     const angle = (g++ / groups.size) * Math.PI * 2;
     members.forEach((n, i) => {
-      const spread = 9 * Math.sqrt(i);
+      const spread = 22 * Math.sqrt(i);
       n.x = Math.cos(angle) * ring + Math.cos(i * 2.4) * spread;
       n.y = Math.sin(angle) * ring + Math.sin(i * 2.4) * spread;
       n.vx = n.vy = 0;
@@ -92,7 +112,7 @@ function setScene(nodes, edges) {
 
 function step() {
   const { nodes, edges, groups } = scene;
-  const reach = 130;
+  const reach = 190;
   const cells = new Map();
   for (const n of nodes) {
     const key = `${Math.floor(n.x / reach)},${Math.floor(n.y / reach)}`;
@@ -108,7 +128,7 @@ function step() {
         const dx = n.x - m.x || Math.random() - 0.5, dy = n.y - m.y || Math.random() - 0.5;
         const d = Math.hypot(dx, dy);
         if (d > reach) continue;
-        const push = ((1 - d / reach) * (6 + n.r + m.r) * 0.32 * energy) / d;
+        const push = ((1 - d / reach) * (14 + n.r + m.r) * 0.42 * energy) / d;
         n.vx += dx * push;
         n.vy += dy * push;
       }
@@ -116,22 +136,25 @@ function step() {
   }
   for (const { a, b } of edges) {
     const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
-    const pull = ((d - 60) / d) * 0.05 * energy / Math.sqrt(Math.min(a.near.size, b.near.size));
-    a.vx += dx * pull; a.vy += dy * pull;
-    b.vx -= dx * pull; b.vy -= dy * pull;
+    const pull = ((d - 105 - a.r - b.r) / d) * 0.035 * energy / Math.sqrt(Math.min(a.near.size, b.near.size));
+    // The busier end moves less. Without this, a hub with many links swings ever further out.
+    const share = (2 * b.near.size) / (a.near.size + b.near.size);
+    a.vx += dx * pull * share; a.vy += dy * pull * share;
+    b.vx -= dx * pull * (2 - share); b.vy -= dy * pull * (2 - share);
   }
   for (const members of groups.values()) {
     const x = members.reduce((s, n) => s + n.x, 0) / members.length;
     const y = members.reduce((s, n) => s + n.y, 0) / members.length;
     for (const n of members) {
-      n.vx += ((x - n.x) * 0.03 - n.x * 0.012) * energy;
-      n.vy += ((y - n.y) * 0.03 - n.y * 0.012) * energy;
+      n.vx += ((x - n.x) * 0.03 - n.x * 0.007) * energy;
+      n.vy += ((y - n.y) * 0.03 - n.y * 0.02) * energy;
     }
   }
   for (const n of nodes) {
     if (n === drag?.node) { n.vx = n.vy = 0; continue; }
-    n.x += n.vx *= 0.8;
-    n.y += n.vy *= 0.8;
+    const slow = 0.8 * Math.min(1, 80 / (Math.hypot(n.vx, n.vy) || 1)); // a speed limit keeps every layout stable
+    n.x += n.vx *= slow;
+    n.y += n.vy *= slow;
   }
   energy *= 0.985;
 }
@@ -155,6 +178,79 @@ function fit() {
   draw();
 }
 
+const lamp = { x: -0.35, y: -0.42 }; // light falls from the top left everywhere
+
+/** Functions are rivets: shallow domes with one bright spot. */
+function drawRivet(n, x, y, r, shades, px) {
+  pen.fillStyle = "rgb(28 36 54 / 0.2)";
+  pen.beginPath();
+  pen.arc(x + r * 0.1, y + r * 0.24, r * 1.03, 0, Math.PI * 2);
+  pen.fill();
+  const dome = pen.createRadialGradient(x + lamp.x * r, y + lamp.y * r, r * 0.05, x, y, r);
+  dome.addColorStop(0, "#fff");
+  dome.addColorStop(0.3, shades.light);
+  dome.addColorStop(0.72, shades.css);
+  dome.addColorStop(1, shades.edge);
+  pen.fillStyle = dome;
+  pen.beginPath();
+  pen.arc(x, y, r, 0, Math.PI * 2);
+  pen.fill();
+  if (n && n.id === selected) outline(() => pen.arc(x, y, r + 4 * px, 0, Math.PI * 2), px);
+}
+
+/** Files are blocks of steel, held down by a rivet in each corner. */
+function drawBlock(n, px, detailed) {
+  const { r: w, h, x, y } = n;
+  const round = Math.min(w, h) * 0.2;
+  const box = (dx, dy, grow = 0) => {
+    pen.beginPath();
+    pen.roundRect(x - w + dx - grow, y - h + dy - grow, 2 * (w + grow), 2 * (h + grow), round + grow);
+  };
+  if (w * view.zoom < 5) {
+    pen.fillStyle = n.metal.css;
+    box(0, 0);
+    pen.fill();
+    return;
+  }
+  if (detailed) {
+    pen.fillStyle = "rgb(28 36 54 / 0.09)";
+    for (const spread of [5, 3, 1]) { box(1.5, 5, spread); pen.fill(); }
+  }
+  // The side facing us, then the top.
+  pen.fillStyle = n.metal.edge;
+  box(0, h * 0.2);
+  pen.fill();
+  const top = pen.createLinearGradient(x - w, y - h, x + w, y + h);
+  top.addColorStop(0, n.metal.light);
+  top.addColorStop(0.45, n.metal.css);
+  top.addColorStop(0.62, n.metal.pale);
+  top.addColorStop(1, n.metal.deep);
+  pen.fillStyle = top;
+  box(0, 0);
+  pen.fill();
+  pen.strokeStyle = "rgb(255 255 255 / 0.55)";
+  pen.lineWidth = px;
+  box(0, 0, -0.7 * px);
+  pen.stroke();
+  const inset = Math.min(w, h) * 0.3;
+  if (w * view.zoom > 11) {
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      drawRivet(null, x + sx * (w - inset), y + sy * (h - inset), Math.min(2.6, inset * 0.42), STEEL, px);
+    }
+  }
+  if (n.id === selected) outline(() => box(0, 0, 4 * px), px);
+}
+
+function outline(trace, px) {
+  pen.beginPath();
+  trace();
+  pen.strokeStyle = "#3a58d6";
+  pen.lineWidth = 2.5 * px;
+  pen.stroke();
+}
+
+const STEEL = { light: "#f4f6f8", css: "#c3cad3", edge: "#6f7887" };
+
 function draw() {
   const { clientWidth: w, clientHeight: h } = canvas;
   const ratio = devicePixelRatio || 1;
@@ -170,57 +266,66 @@ function draw() {
   const focus = hover ?? scene.nodes.find((n) => n.id === selected) ?? null;
   const lit = (n) => (focus ? n === focus || focus.near.has(n) : !marked.size || marked.has(n.id));
   const px = 1 / view.zoom;
+  const quiet = scene.edges.length > 1500 ? 0.35 : 0.7;
 
   for (const { a, b, cycle } of scene.edges) {
     if (!visible(a) || !visible(b)) continue;
     const near = focus && (a === focus || b === focus);
-    pen.globalAlpha = near ? 0.95 : focus ? 0.07 : cycle ? 0.5 : 0.3;
-    pen.strokeStyle = cycle ? "#ff7857" : "#a3b8aa";
-    pen.lineWidth = (near ? 1.8 : 1) * px;
-    const d = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    const ux = (b.x - a.x) / d, uy = (b.y - a.y) / d;
-    const x = b.x - ux * (b.r + 2 * px), y = b.y - uy * (b.r + 2 * px);
+    pen.globalAlpha = near ? 1 : focus ? 0.1 : marked.size ? 0.25 : quiet;
+    pen.strokeStyle = near ? "#3a58d6" : cycle ? "#3d4553" : "#98a2b0";
+    pen.lineWidth = (near ? 2.2 : cycle ? 1.4 : 1.1) * px;
+    // A gentle bend keeps the two directions of a cycle apart.
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+    const cx = (a.x + b.x) / 2 - dy * 0.13, cy = (a.y + b.y) / 2 + dx * 0.13;
+    const ex = b.x - cx, ey = b.y - cy, e = Math.hypot(ex, ey) || 1;
+    const ux = ex / e, uy = ey / e;
+    const x = b.x - ux * (b.r + 4 * px), y = b.y - uy * (b.r + 4 * px);
     pen.beginPath();
-    pen.moveTo(a.x + ux * a.r, a.y + uy * a.r);
-    pen.lineTo(x, y);
-    if (near || view.zoom > 0.9) {
-      const s = 6 * px;
+    pen.moveTo(a.x, a.y);
+    pen.quadraticCurveTo(cx, cy, x, y);
+    if (d > b.r && (near || scene.nodes.length < 400)) {
+      const s = 7 * px;
       pen.moveTo(x - ux * s - uy * s * 0.5, y - uy * s + ux * s * 0.5);
       pen.lineTo(x, y);
       pen.lineTo(x - ux * s + uy * s * 0.5, y - uy * s - ux * s * 0.5);
     }
     pen.stroke();
   }
+  const detailed = scene.nodes.length < 400;
   for (const n of scene.nodes) {
     if (!visible(n)) continue;
-    pen.globalAlpha = lit(n) ? 1 : 0.2;
-    pen.beginPath();
-    pen.arc(n.x, n.y, n.r, 0, Math.PI * 2);
-    pen.fillStyle = n.fill;
-    pen.fill();
-    pen.lineWidth = 2 * px;
-    pen.strokeStyle = n.id === selected ? "#e6efe6" : n.cycle ? "#ff7857" : "#1c2e27";
-    pen.stroke();
+    pen.globalAlpha = lit(n) ? 1 : 0.22;
+    if (n.symbol) drawRivet(n, n.x, n.y, n.r, n.metal, px);
+    else drawBlock(n, px, detailed);
   }
 
   // Labels: the biggest nodes first, skipping any that would overlap.
   pen.textAlign = "center";
-  pen.font = `${12 * px}px "Avenir Next", system-ui, sans-serif`;
+  pen.font = `600 ${12.5 * px}px "Mona Sans", system-ui, sans-serif`;
   const taken = [];
   const order = scene.nodes
     .filter((n) => visible(n) && lit(n))
     .sort((a, b) => (b === focus) - (a === focus) || b.r - a.r);
+  const solid = scene.nodes.length < 400 ? order : [];
+  const hits = (box, [x0, y0, x1, y1]) => box[0] < x1 && box[2] > x0 && box[1] < y1 && box[3] > y0;
+  pen.lineWidth = 4 * px;
+  pen.lineJoin = "round";
+  pen.strokeStyle = "#dde1e7";
+  pen.fillStyle = "#15181d";
   for (const n of order) {
-    const half = (pen.measureText(n.label).width / 2) + 4 * px;
-    const box = [n.x - half, n.y + n.r + 2 * px, n.x + half, n.y + n.r + 17 * px];
-    if (taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
+    const half = pen.measureText(n.label).width / 2 + 4 * px;
+    const free = (y) => {
+      const box = [n.x - half, y - 13 * px, n.x + half, y + 4 * px];
+      const clear = !taken.some((t) => hits(box, t)) &&
+        !solid.some((m) => m !== n && hits(box, [m.x - m.r, m.y - m.h, m.x + m.r, m.y + m.h * 1.2]));
+      return clear || n === focus ? box : null;
+    };
+    const below = n.y + n.h * 1.2 + 15 * px, above = n.y - n.h - 7 * px;
+    const box = free(below) ?? free(above);
+    if (!box) continue;
     taken.push(box);
-    pen.globalAlpha = 1;
-    pen.lineWidth = 3 * px;
-    pen.strokeStyle = "#1c2e27";
-    pen.strokeText(n.label, n.x, n.y + n.r + 13 * px);
-    pen.fillStyle = "#e6efe6";
-    pen.fillText(n.label, n.x, n.y + n.r + 13 * px);
+    pen.strokeText(n.label, n.x, box[3] - 4 * px);
+    pen.fillText(n.label, n.x, box[3] - 4 * px);
   }
   pen.globalAlpha = 1;
 }
@@ -236,6 +341,7 @@ function frame() {
 /** The checkboxes only make sense while modules are on screen. */
 function setFilters(shown) {
   $("tests").parentElement.hidden = $("only-cycles").parentElement.hidden = !shown;
+  $("cycle-legend").hidden = !shown;
 }
 
 function showModules() {
@@ -246,10 +352,29 @@ function showModules() {
   setScene(
     data.modules.map((m) => ({
       ...m, label: label(m.path), group: folder(m.path),
-      r: 4 + Math.sqrt(m.lines) / 3, fill: heat(m.score).css,
+      r: 9 + Math.sqrt(m.lines) * 0.62, h: (9 + Math.sqrt(m.lines) * 0.62) * 0.72, metal: heat(m.score),
     })),
     data.edges,
   );
+}
+
+/** `Session.save` reads as `save`, but `Session.__init__` keeps its class. */
+function shortName(name) {
+  const parts = name.split(".");
+  return parts.slice(parts.at(-1).startsWith("__") ? -2 : -1).join(".");
+}
+
+/** A heading that breaks after dots, slashes and capitals instead of in the middle of a word. */
+function nameHeading(name) {
+  const parts = name.split(/(?<=[./_])|(?<=[a-z])(?=[A-Z])/);
+  return make("h2", {}, ...parts.flatMap((part) => [part, make("wbr")]));
+}
+
+/** Methods arrive indented by their class. Shift them back to the left edge. */
+function dedent(source) {
+  const lines = source.split("\n");
+  const depth = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^\s*/)[0].length));
+  return lines.map((l) => l.slice(depth)).join("\n");
 }
 
 function showFunctions(module) {
@@ -261,8 +386,8 @@ function showFunctions(module) {
   const symbols = module.symbols.filter((s) => s.kind !== "variable");
   setScene(
     symbols.map((s) => ({
-      ...s, label: s.name, group: s.name.split(".")[0], symbol: true,
-      r: 5 + Math.sqrt(s.lines), fill: heat((s.complexity / most) * maxScore).css,
+      ...s, label: shortName(s.name), group: s.name.split(".")[0], symbol: true,
+      r: 6 + Math.sqrt(s.lines) * 1.3, h: 6 + Math.sqrt(s.lines) * 1.3, metal: metal(0.12 + 0.88 * (s.complexity / most)),
     })),
     module.calls,
   );
@@ -344,13 +469,19 @@ function zoomAt(point, factor) {
 
 // ---- side panel ----
 
+function chip(shades) {
+  const node = make("span", { class: "chip" });
+  node.style.background = `linear-gradient(135deg, ${shades.light}, ${shades.css} 55%, ${shades.deep})`;
+  return node;
+}
+
 function list(items, toRow) {
   return make("ul", { class: "list" }, ...items.map((item) => {
-    const { title, small, num, open } = toRow(item);
+    const { title, small, num, open, tint } = toRow(item);
     const what = make("span", { class: "what", text: title });
     if (small) what.append(make("small", { text: small }));
     const right = num === undefined ? null : make("span", { class: "num", text: num });
-    return make("li", {}, make("button", { type: "button", onclick: open }, what, right));
+    return make("li", {}, make("button", { type: "button", onclick: open }, tint ? chip(tint) : null, what, right));
   }));
 }
 
@@ -364,7 +495,7 @@ const fill = (...children) => {
   $("panel").scrollTop = 0;
 };
 const heading = (text) => make("h3", { text });
-const toModule = (m) => ({ title: m.name, open: () => openModule(m.id) });
+const toModule = (m) => ({ title: m.name, tint: heat(data.modules[m.id].score), open: () => openModule(m.id) });
 const toSymbol = (s) => ({ title: s.name, small: s.location, open: () => openSymbol(s.id) });
 
 function welcome() {
@@ -386,9 +517,9 @@ function welcome() {
       ["Imports inside cycles", cycles.toLocaleString()],
     ]),
     busiest.length ? heading("Busiest complex modules") : null,
-    list(busiest, (m) => ({ title: m.path, num: m.score.toLocaleString(), open: () => openModule(m.id) })),
+    list(busiest, (m) => ({ title: m.path, tint: heat(m.score), num: m.score.toLocaleString(), open: () => openModule(m.id) })),
     heading("Questions to try"),
-    list(examples, (q) => ({ title: q, open: () => { $("question").value = q; ask(q); } })),
+    make("div", { class: "examples" }, list(examples, (q) => ({ title: q, open: () => { $("question").value = q; ask(q); } }))),
   );
 }
 
@@ -398,12 +529,12 @@ async function openModule(id) {
   const info = data.modules[id];
   const share = m.owner ? `${m.owner[0]} (${Math.round(m.owner[1] * 100)}%)` : undefined;
   const symbols = m.symbols.filter((s) => s.kind !== "variable");
-  const shown = make("button", { type: "button", text: "Show its functions", onclick: () => {
+  const shown = make("button", { class: "pill", type: "button", text: "Show its functions", onclick: () => {
     show("graph");
     showFunctions(m);
   } });
   fill(
-    make("h2", { text: m.path }),
+    nameHeading(m.path),
     info.cycle ? make("p", { class: "warn", text: "Part of an import cycle" }) : null,
     facts([
       ["Lines", info.lines.toLocaleString()],
@@ -435,12 +566,12 @@ async function openSymbol(id) {
   const s = await get(`/api/symbol?id=${id}`);
   selected = inside === null ? s.module : id;
   fill(
-    make("h2", { text: s.name }),
+    nameHeading(s.name),
     make("p", { text: `${s.kind} at ${s.path}:${s.line}` }),
     s.doc ? make("p", { text: s.doc }) : null,
     facts([["Lines", s.lines], ["Complexity", s.complexity || undefined]]),
-    make("button", { type: "button", text: "Open its module", onclick: () => openModule(s.module) }),
-    make("pre", { tabindex: "0", text: s.source }),
+    make("button", { class: "pill", type: "button", text: "Open its module", onclick: () => openModule(s.module) }),
+    make("pre", { tabindex: "0", text: dedent(s.source) }),
     s.callers.length ? heading(`Called by ${s.callers.length}`) : null,
     list(s.callers, (c) => (c.location.includes(":") ? toSymbol(c) : toModule(c))),
     s.calls.length ? heading(`Calls ${s.calls.length}`) : null,
@@ -460,7 +591,7 @@ async function ask(text) {
     fill(
       make("h2", { text: "That question has a mistake" }),
       ...lines.slice(0, -2).map((line) => make("p", { text: line })),
-      make("pre", { text: lines.slice(-2).join("\n") }),
+      make("pre", { text: dedent(lines.slice(-2).join("\n")) }),
     );
     return;
   }
@@ -470,7 +601,7 @@ async function ask(text) {
     make("h2", { text: title }),
     make("p", { text: answer.total ? text : "Try fewer conditions, or describe what the code does." }),
     list(answer.rows, (r) => ({
-      title: r.name,
+      title: r.name, tint: heat(data.modules[r.module].score),
       small: [r.location === r.name ? "" : r.location, ...r.notes].filter(Boolean).join(", "),
       open: () => (r.id === r.module ? openModule(r.id) : openSymbol(r.id)),
     })),
@@ -536,17 +667,19 @@ function showHeat() {
   const map = $("treemap");
   const items = data.modules.filter((m) => m.lines > 0).sort((a, b) => b.lines - a.lines).slice(0, 400);
   map.replaceChildren(...squarify(items, 0, 0, map.clientWidth, map.clientHeight).map(({ item, x, y, w, h }) => {
-    const color = heat(item.score);
+    const shades = heat(item.score);
+    const roomy = w > 118 && h > 74, named = w > 58 && h > 26;
     const cell = make("button", {
-      class: "cell", type: "button", "aria-label": `${item.path}, hotspot score ${item.score}`,
+      class: `cell ${roomy ? "riveted" : "small"}`, type: "button",
+      "aria-label": `${item.path}, hotspot score ${item.score}`,
       onclick: () => openModule(item.id),
       onpointermove: (e) => showTip(e, item.path,
         `${plural(item.lines, "line")}, complexity ${item.complexity}, ${plural(item.commits, "commit")}`),
       onpointerleave: hideTip,
-      text: w > 54 && h > 22 ? label(item.path) : "",
-    });
-    cell.style.cssText = `left:${x}px;top:${y}px;width:${Math.max(1, w - 2)}px;height:${Math.max(1, h - 2)}px;` +
-      `background:${color.css};color:${color.dark ? "#fff" : "#16241e"};padding:${w > 54 && h > 22 ? "" : 0}`;
+    }, named ? make("span", { text: label(item.path) }) : null);
+    cell.style.cssText = `left:${x}px;top:${y}px;width:${Math.max(1, w - 4)}px;height:${Math.max(1, h - 4)}px;` +
+      `background:linear-gradient(135deg, ${shades.pale}, ${shades.css} 48%, ${shades.deep});` +
+      `color:${shades.dark ? "#fff" : "#15181d"};${named ? "" : "padding:0;border-radius:4px;"}`;
     return cell;
   }));
   const top = [...data.modules].sort((a, b) => b.score - a.score || b.complexity - a.complexity).slice(0, 25);
@@ -585,8 +718,14 @@ function svg(tag, attributes, text) {
   return node;
 }
 
+/** Width inside one card, for however many columns fit. */
+function chartWidth() {
+  const space = $("charts").clientWidth, columns = space >= 1056 ? 2 : 1;
+  return (space - 16 * (columns - 1)) / columns - 52;
+}
+
 function chart(title, value) {
-  const width = $("charts").clientWidth, height = 190, left = 44, floor = height - 22;
+  const width = chartWidth(), height = 220, left = 48, floor = height - 22;
   const values = months.map((m) => (data.months[m] ? value(data.months[m]) : 0));
   const top = Math.max(1, ...values);
   const slot = (width - left) / months.length;
@@ -596,20 +735,25 @@ function chart(title, value) {
     root.append(svg("line", { x1: left, x2: width, y1: y, y2: y }),
       svg("text", { x: left - 8, y: y + 4, "text-anchor": "end" }, mark.toLocaleString()));
   }
-  const every = Math.ceil(80 / slot);
+  // Busy months run hotter. The gradient spans the whole chart, so colour follows height.
+  const id = `fill-${title.replaceAll(" ", "-")}`;
+  const paint = svg("linearGradient", { id, gradientUnits: "userSpaceOnUse", x1: 0, x2: 0, y1: floor, y2: 12 });
+  for (const [stop] of TEMPER) paint.append(svg("stop", { offset: stop, "stop-color": css(temper(0.1 + stop * 0.9)) }));
+  root.append(paint);
+  const every = Math.ceil(84 / slot);
   months.forEach((month, i) => {
     const x = left + i * slot, bar = Math.min(24, Math.max(1, slot - 2));
     const tall = (values[i] / top) * (floor - 12);
     if (tall > 0) {
-      root.append(svg("rect", { class: "bar", x: x + (slot - bar) / 2, y: floor - tall, width: bar, height: tall, rx: Math.min(3, bar / 4) }));
+      root.append(svg("rect", { fill: `url(#${id})`, x: x + (slot - bar) / 2, y: floor - tall, width: bar, height: tall, rx: Math.min(3, bar / 4) }));
     }
-    if (i % every === 0) root.append(svg("text", { x, y: height - 4 }, monthName(month)));
+    if (i % every === 0 && x + 60 < width) root.append(svg("text", { x, y: height - 4 }, monthName(month)));
     const hit = svg("rect", { class: "hit", x, y: 0, width: slot, height: floor });
     hit.addEventListener("pointermove", (e) => showTip(e, monthName(month), `${title}: ${values[i].toLocaleString()}`));
     hit.addEventListener("pointerleave", hideTip);
     root.append(hit);
   });
-  return make("div", { class: "chart" }, make("h2", { text: title }), root);
+  return make("div", { class: "card chart" }, make("h2", { text: title }), root);
 }
 
 function showTime() {
@@ -629,7 +773,7 @@ function showTime() {
 
 async function showDebt() {
   const debt = await get("/api/debt");
-  const table = (title, about, unit, rows) => make("section", {},
+  const table = (title, about, unit, rows) => make("section", { class: "card" },
     make("h2", { text: `${title}: ${rows.length}` }),
     make("p", { class: "lead", text: about }),
     rows.length ? make("table", {},
@@ -693,5 +837,6 @@ get("/api/graph").then((answer) => {
   }
   welcome();
   show("graph");
+  document.fonts.load('600 12px "Mona Sans"').then(draw);
   requestAnimationFrame(frame);
 });

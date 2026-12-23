@@ -210,13 +210,14 @@ fn dashboard_answers_local_requests_only() {
     let get = |path: &str, host: &str| {
         let mut stream = TcpStream::connect(&address).unwrap();
         write!(stream, "GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n").unwrap();
-        let mut text = String::new();
-        stream.read_to_string(&mut text).unwrap();
-        text
+        let mut bytes = Vec::new();
+        stream.read_to_end(&mut bytes).unwrap();
+        String::from_utf8_lossy(&bytes).into_owned()
     };
     let page = get("/", &address);
     let graph = get("/api/graph", &address);
     let answer = get("/api/ask?q=functions%20where%20complexity%20%3E%203", &address);
+    let font = get("/mona-sans.woff2", &address);
     let missing = get("/api/module?id=99999", &address);
     let foreign = get("/api/graph", "evil.example");
     server.kill().unwrap();
@@ -225,6 +226,7 @@ fn dashboard_answers_local_requests_only() {
     assert!(page.contains("<title>Rivet</title>"));
     assert!(graph.contains("shop/cart.py"));
     assert!(answer.contains("Cart.total") && !answer.contains("discounted"));
+    assert!(font.contains("Content-Type: font/woff2") && font.contains("wOF2"));
     assert!(missing.starts_with("HTTP/1.1 404"));
     assert!(foreign.starts_with("HTTP/1.1 403"));
 }

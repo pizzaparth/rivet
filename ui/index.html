@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rivet</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%23e2502f'/><circle cx='6' cy='6' r='2' fill='%23ffb39f'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop stop-color='%23e2c47a'/><stop offset='.5' stop-color='%23934269'/><stop offset='1' stop-color='%233a58d6'/></linearGradient></defs><circle cx='8' cy='8' r='7' fill='url(%23g)'/></svg>">
+<link rel="preload" href="/mona-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -28,15 +29,15 @@
   <section id="graph" class="view" aria-label="Dependency graph">
     <canvas id="canvas" tabindex="0" aria-label="Module graph. Use the question bar to reach modules by keyboard."></canvas>
     <div class="corner top">
-      <button id="back" hidden>Back to all modules</button>
+      <button class="pill" id="back" hidden>Back to all modules</button>
       <label><input type="checkbox" id="tests"> Show tests</label>
       <label><input type="checkbox" id="only-cycles"> Only cycles</label>
-      <button id="fit">Fit to screen</button>
+      <button class="pill" id="fit">Fit to screen</button>
     </div>
     <div class="corner bottom">
       <div class="legend">
-        <span>Quiet</span><span class="ramp" aria-hidden="true"></span><span>Hotspot</span>
-        <span class="cycle-key" aria-hidden="true"></span><span>Import cycle</span>
+        <span>Calm</span><span class="ramp" aria-hidden="true"></span><span>Risky</span>
+        <span id="cycle-legend"><span class="cycle-key" aria-hidden="true"></span>Import cycle</span>
       </div>
       <div class="scrub" id="scrub">
         <label for="month">As of <output id="month-name"></output></label>
@@ -46,9 +47,10 @@
   </section>
 
   <section id="heat" class="view" aria-label="Heatmap" hidden>
-    <p class="lead">Each block is a module. Bigger means more lines. Brighter means complex code that changes often.</p>
+    <h2>Where the risk sits</h2>
+    <p class="lead">Each block is a module. Bigger means more lines. Color runs from grey steel to blue as code gets more complex and changes more often.</p>
     <div id="treemap"></div>
-    <table id="hot-table"></table>
+    <div class="card" id="hot-card"><table id="hot-table"></table></div>
   </section>
 
   <section id="time" class="view" aria-label="Timeline" hidden>

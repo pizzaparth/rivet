@@ -18,6 +18,7 @@ use crate::search::Search;
 const PAGE: &str = include_str!("../ui/index.html");
 const STYLE: &str = include_str!("../ui/style.css");
 const SCRIPT: &str = include_str!("../ui/app.js");
+const FONT: &[u8] = include_bytes!("../ui/mona-sans.woff2");
 const MAX_ROWS: usize = 200;
 
 struct Project {
@@ -66,14 +67,14 @@ fn is_local(request: &Request) -> bool {
 }
 
 fn handle(project: &mut Project, request: Request) -> Result<()> {
-    let send = |request: Request, status: u16, kind: &str, body: String| -> Result<()> {
+    let send = |request: Request, status: u16, kind: &str, body: Vec<u8>| -> Result<()> {
         let header =
             Header::from_bytes("Content-Type", kind).map_err(|()| anyhow!("bad header"))?;
-        let response = Response::from_string(body).with_status_code(status).with_header(header);
+        let response = Response::from_data(body).with_status_code(status).with_header(header);
         Ok(request.respond(response)?)
     };
     if !is_local(&request) || *request.method() != Method::Get {
-        return send(request, 403, "text/plain", "not allowed".into());
+        return send(request, 403, "text/plain", b"not allowed".to_vec());
     }
     let url = request.url().to_string();
     let (path, parameters) = url.split_once('?').unwrap_or((&url, ""));
@@ -84,12 +85,18 @@ fn handle(project: &mut Project, request: Request) -> Result<()> {
             return send(request, 200, "text/html; charset=utf-8", PAGE.into());
         }
         "/style.css" => return send(request, 200, "text/css; charset=utf-8", STYLE.into()),
+        "/mona-sans.woff2" => return send(request, 200, "font/woff2", FONT.into()),
         "/app.js" => return send(request, 200, "text/javascript; charset=utf-8", SCRIPT.into()),
         _ => {}
     }
     match api(project, path, &decode_parameters(parameters)) {
-        Some(value) => send(request, 200, "application/json", value.to_string()),
-        None => send(request, 404, "application/json", json!({ "error": "not found" }).to_string()),
+        Some(value) => send(request, 200, "application/json", value.to_string().into()),
+        None => send(
+            request,
+            404,
+            "application/json",
+            json!({ "error": "not found" }).to_string().into(),
+        ),
     }
 }
 
