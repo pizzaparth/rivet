@@ -136,3 +136,58 @@ fn hotspots_use_git_history() {
     assert_eq!(rows[0]["owner"], "Ana");
     assert!(repo.run(&["owners", "cart"]).contains("100%"));
 }
+
+#[test]
+fn queries_run_and_explain_mistakes() {
+    let repo = Repo::new("shop", "query");
+    let found = repo.json(&["query", "functions where complexity > 3 sort by complexity"]);
+    assert_eq!(names(&found), ["Cart.total"]);
+    assert_eq!(found[0]["complexity"], 6);
+    let output = repo.output(&["query", "functions where size > 3"]);
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("unknown word `size`"));
+}
+
+#[test]
+fn search_finds_behaviour() {
+    let repo = Repo::new("shop", "search");
+    assert_eq!(names(&repo.json(&["search", "add up every item in the cart"]))[0], "Cart.total");
+}
+
+#[test]
+fn scan_finds_leaks_and_taint() {
+    let repo = Repo::new("shop", "scan");
+    let found = repo.json(&["scan"]);
+    let kinds: Vec<_> = found.as_array().unwrap().iter().map(|f| f["kind"].as_str()).collect();
+    assert_eq!(kinds, [Some("resource-leak"), Some("taint")]);
+}
+
+#[test]
+fn check_enforces_rivet_toml() {
+    let repo = Repo::new("shop", "check");
+    let config = repo.0.join("rivet.toml");
+    fs::write(&config, "[limits]\ncomplexity = 20\n").unwrap();
+    assert!(repo.run(&["check"]).contains("all rules hold"));
+
+    let strict = r#"
+[limits]
+complexity = 5
+cycles = 0
+
+[[forbid]]
+from = "shop/store.py"
+to = "shop/cart.py"
+reason = "storage is the lowest layer"
+
+[[rule]]
+name = "No printing helpers"
+query = "functions where name = factorial"
+"#;
+    fs::write(&config, strict).unwrap();
+    let output = repo.output(&["check"]);
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(!output.status.success());
+    for expected in ["limits.complexity", "limits.cycles", "lowest layer", "No printing helpers"] {
+        assert!(text.contains(expected), "missing {expected} in {text}");
+    }
+}

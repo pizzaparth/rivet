@@ -4,6 +4,10 @@ mod history;
 mod index;
 mod model;
 mod parse;
+mod query;
+mod rules;
+mod scan;
+mod search;
 
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -66,6 +70,21 @@ enum Command {
         /// Only show paths that contain this text
         filter: Option<String>,
     },
+    /// Ask a question in CodeDNA, such as 'functions where complexity > 10'
+    Query { query: String },
+    /// Find functions by what they do
+    Search {
+        #[arg(required = true)]
+        words: Vec<String>,
+    },
+    /// Find functions that resemble another one
+    Similar { name: String },
+    /// Show the layers the code falls into
+    Layers,
+    /// Look for files left open and outside input in dangerous calls
+    Scan,
+    /// Check the rules in rivet.toml, and fail when one is broken
+    Check,
 }
 
 fn main() -> Result<()> {
@@ -73,10 +92,10 @@ fn main() -> Result<()> {
     rayon::ThreadPoolBuilder::new().stack_size(16 * 1024 * 1024).build_global()?;
     let cli = Cli::parse();
     let mut out = String::new();
-    run(&cli, &mut out)?;
+    let result = run(&cli, &mut out);
     // A closed pipe, as in `rivet stats | head -1`, is not an error.
     let _ = std::io::stdout().write_all(out.as_bytes());
-    Ok(())
+    result
 }
 
 macro_rules! say {
@@ -122,6 +141,21 @@ fn run(cli: &Cli, out: &mut String) -> Result<()> {
         Command::Debt => debt(cli, out),
         Command::Hotspots => hotspots(cli, out),
         Command::Owners { filter } => owners(cli, filter.as_deref(), out),
+        Command::Query { query } => run_query(cli, query, out),
+        Command::Search { words } => {
+            let graph = load(&cli.repo)?;
+            let hits = search::Search::new(&graph).text(&words.join(" "));
+            show_hits(cli, &graph, &hits, out)
+        }
+        Command::Similar { name } => {
+            let graph = load(&cli.repo)?;
+            let id = pick(&graph, name, |k| matches!(k, NodeKind::Symbol(k) if k.is_callable()))?;
+            let hits = search::Search::new(&graph).similar(id);
+            show_hits(cli, &graph, &hits, out)
+        }
+        Command::Layers => layers(cli, out),
+        Command::Scan => scan_report(cli, out),
+        Command::Check => check(cli, out),
     }
 }
 
@@ -242,7 +276,7 @@ fn deps(cli: &Cli, module: &str, out: &mut String) -> Result<()> {
     let id = pick(&graph, module, |k| k == NodeKind::Module)?;
     let needs = graph.reachable(id, EdgeKind::Imports, Direction::Out);
     let needed_by = graph.reachable(id, EdgeKind::Imports, Direction::In);
-    let external = graph::external_imports(&graph, id);
+    let external = &graph.external[id];
     if cli.json {
         let list = |rows: &[(NodeId, usize)]| {
             rows.iter()
@@ -265,7 +299,7 @@ fn deps(cli: &Cli, module: &str, out: &mut String) -> Result<()> {
         more(out, rows.len(), cli.limit);
     }
     if !external.is_empty() {
-        say!(out, "\nexternal: {}", external.into_iter().collect::<Vec<_>>().join(", "));
+        say!(out, "\nexternal: {}", external.iter().cloned().collect::<Vec<_>>().join(", "));
     }
     Ok(())
 }
@@ -398,5 +432,127 @@ fn owners(cli: &Cli, filter: Option<&str>, out: &mut String) -> Result<()> {
         say!(out, "{owner:<24} {:>5.0}% {:>8}  {path}", share * 100.0, file.authors.len());
     }
     more(out, rows.len(), cli.limit);
+    Ok(())
+}
+
+fn run_query(cli: &Cli, text: &str, out: &mut String) -> Result<()> {
+    let query = query::parse(text)?;
+    let graph = load(&cli.repo)?;
+    let history = History::read(&cli.repo);
+    let engine = query::Engine::new(&graph, &history);
+    let found = engine.run(&query);
+    if cli.json {
+        let rows: Vec<_> = found
+            .iter()
+            .map(|&id| {
+                let mut row =
+                    json!({ "name": graph.nodes[id].name, "location": graph.location(id) });
+                for &field in &query.fields {
+                    row[field.name()] = engine.json(id, field);
+                }
+                row
+            })
+            .collect();
+        return emit_json(out, &rows);
+    }
+    let header: String = query.fields.iter().map(|f| format!("{:>12}", f.name())).collect();
+    if !header.is_empty() {
+        say!(out, "{header}");
+    }
+    let limit = query.limit.unwrap_or(cli.limit);
+    for &id in found.iter().take(limit) {
+        let values: String =
+            query.fields.iter().map(|&f| format!("{:>12}", engine.show(id, f))).collect();
+        let (name, at) = (&graph.nodes[id].name, graph.location(id));
+        let place = if *name == at { at } else { format!("{name:<40} {at}") };
+        say!(out, "{values}  {place}");
+    }
+    more(out, found.len(), limit);
+    say!(out, "\n{} found", found.len());
+    Ok(())
+}
+
+fn show_hits(cli: &Cli, graph: &Graph, hits: &[(NodeId, f64)], out: &mut String) -> Result<()> {
+    let hits = &hits[..hits.len().min(cli.limit)];
+    let doc = |id: NodeId| graph.symbol(id).map_or("", |s| s.doc.as_str());
+    if cli.json {
+        let rows: Vec<_> = hits
+            .iter()
+            .map(|&(id, score)| {
+                json!({
+                    "name": graph.nodes[id].name, "location": graph.location(id),
+                    "score": score, "doc": doc(id)
+                })
+            })
+            .collect();
+        return emit_json(out, &rows);
+    }
+    if hits.is_empty() {
+        say!(out, "nothing similar was found");
+    }
+    for &(id, score) in hits {
+        say!(out, "{:>4.0}%  {:<40} {}", score * 100.0, graph.nodes[id].name, graph.location(id));
+        if !doc(id).is_empty() {
+            say!(out, "       {}", doc(id));
+        }
+    }
+    Ok(())
+}
+
+fn layers(cli: &Cli, out: &mut String) -> Result<()> {
+    let layers = rules::layers(&load(&cli.repo)?);
+    if cli.json {
+        return emit_json(out, &layers);
+    }
+    for layer in layers {
+        say!(out, "layer {}", layer.level);
+        for group in layer.groups {
+            let note = if group.len() > 1 { "  (import each other)" } else { "" };
+            say!(out, "  {}{note}", group.join(", "));
+        }
+    }
+    Ok(())
+}
+
+fn scan_report(cli: &Cli, out: &mut String) -> Result<()> {
+    let graph = load(&cli.repo)?;
+    let found: Vec<_> = graph
+        .files
+        .iter()
+        .flat_map(|(path, f)| f.findings.iter().map(move |x| (path, x)))
+        .collect();
+    if cli.json {
+        let rows: Vec<_> = found
+            .iter()
+            .map(|(path, f)| {
+                json!({ "kind": f.kind, "location": format!("{path}:{}", f.line), "message": f.message })
+            })
+            .collect();
+        return emit_json(out, &rows);
+    }
+    for (path, finding) in found.iter().take(cli.limit) {
+        say!(out, "{:<14} {path}:{}  {}", finding.kind, finding.line, finding.message);
+    }
+    more(out, found.len(), cli.limit);
+    say!(out, "{} findings", found.len());
+    Ok(())
+}
+
+fn check(cli: &Cli, out: &mut String) -> Result<()> {
+    let graph = load(&cli.repo)?;
+    let broken = rules::check(&cli.repo, &graph, &History::read(&cli.repo))?;
+    if cli.json {
+        emit_json(out, &broken)?;
+    } else {
+        for violation in &broken {
+            say!(out, "{}\n  {}  {}", violation.rule, violation.location, violation.detail);
+        }
+    }
+    match broken.len() {
+        0 if !cli.json => say!(out, "all rules hold"),
+        0 => {}
+        1 => bail!("1 rule violation"),
+        n => bail!("{n} rule violations"),
+    }
     Ok(())
 }

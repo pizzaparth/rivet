@@ -42,6 +42,7 @@ src/
   query.rs      CodeDNA lexer, parser and evaluator
   search.rs     search by behaviour
   rules.rs      rivet.toml rules and layers
+  scan.rs       leak and taint checks
   server.rs     local dashboard server
 ui/             dashboard files, embedded at compile time
 site/           landing page
@@ -129,10 +130,10 @@ classes where lines > 200 sort by lines desc limit 10
 
 Tasks:
 
-- [ ] Lexer and parser
-- [ ] Evaluator
-- [ ] Clear error messages
-- [ ] `rivet query`, with `--json` output
+- [x] Lexer and parser
+- [x] Evaluator
+- [x] Clear error messages
+- [x] `rivet query`, with `--json` output
 
 ### Phase 5: Search, rules and light static checks
 
@@ -149,10 +150,10 @@ Goal: find code by what it does, and keep the architecture tidy.
 
 Tasks:
 
-- [ ] `rivet search` and `rivet similar`
-- [ ] `rivet layers`
-- [ ] `rivet check`, with a failing exit code for CI
-- [ ] Resource leak and taint checks
+- [x] `rivet search` and `rivet similar`
+- [x] `rivet layers`
+- [x] `rivet check`, with a failing exit code for CI
+- [x] Resource leak and taint checks
 
 ### Phase 6: Dashboard
 
@@ -201,6 +202,8 @@ These are in the original idea file and can come after the first release:
 - WebAssembly plugins for more languages
 - Data-flow analysis across functions
 - Search with a local embedding model
+- Design pattern detection
+- Memory-safety checks, once a language that needs them is supported
 
 ## Progress log
 
@@ -208,3 +211,4 @@ These are in the original idea file and can come after the first release:
 |---|---|
 | 2026-12-23 | Plan written |
 | 2026-12-23 | Phases 1 to 3: parser, index, code graph, analysis and Git history. Tried on Flask, Express and Zustand |
+| 2026-12-23 | Phases 4 and 5: CodeDNA, search, layers, `rivet.toml` rules and static checks |

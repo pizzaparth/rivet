@@ -4,6 +4,7 @@ use anyhow::{Context, Result};
 use tree_sitter::{Node, Parser};
 
 use crate::model::{split_words, Call, FileIndex, Fnv, Import, Imported, Kind, Symbol};
+use crate::scan;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lang {
@@ -65,6 +66,7 @@ pub fn parse(source: &str, lang: Lang) -> Result<FileIndex> {
     for (symbol, shape) in walker.out.symbols.iter_mut().zip(&walker.shapes) {
         symbol.shape = shape.0;
     }
+    walker.out.findings = scan::scan(tree.root_node(), source, lang == Lang::Python);
     Ok(walker.out)
 }
 

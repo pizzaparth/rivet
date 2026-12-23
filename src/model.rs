@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 /// Bump this when the saved format or the extractor changes, so old indexes are rebuilt.
-pub const INDEX_VERSION: u32 = 1;
+pub const INDEX_VERSION: u32 = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -92,6 +92,14 @@ pub struct Import {
     pub line: usize,
 }
 
+/// Something the static checks noticed.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Finding {
+    pub kind: String,
+    pub line: usize,
+    pub message: String,
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct FileIndex {
     pub hash: u64,
@@ -104,6 +112,7 @@ pub struct FileIndex {
     pub default_export: Option<String>,
     /// Every identifier used somewhere other than its own definition.
     pub refs: BTreeSet<String>,
+    pub findings: Vec<Finding>,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
