@@ -180,9 +180,9 @@ Goal: explain the project well to someone who has never seen it.
 
 Tasks:
 
-- [ ] README with install steps, commands and examples
-- [ ] Landing page in `site/`, frontend only, with its own visual identity
-- [ ] Check the page on desktop and mobile widths
+- [x] README with install steps, commands and examples
+- [x] Landing page in `site/`, frontend only, with its own visual identity
+- [x] Check the page on desktop and mobile widths
 
 ### Phase 8: Release
 
@@ -190,9 +190,9 @@ Goal: publish v0.1.0.
 
 Tasks:
 
-- [ ] All tests, `clippy` and `rustfmt` pass
-- [ ] Try Rivet on a real open-source repository
-- [ ] Tag `v0.1.0` and publish a GitHub release with a binary
+- [x] All tests, `clippy` and `rustfmt` pass
+- [x] Try Rivet on a real open-source repository
+- [x] Tag `v0.1.0` and publish a GitHub release with a binary
 
 ## Parked ideas
 
@@ -213,3 +213,5 @@ These are in the original idea file and can come after the first release:
 | 2026-12-23 | Phases 1 to 3: parser, index, code graph, analysis and Git history. Tried on Flask, Express and Zustand |
 | 2026-12-23 | Phases 4 and 5: CodeDNA, search, layers, `rivet.toml` rules and static checks |
 | 2026-12-23 | Phase 6: dashboard with graph, heatmap, timeline, debt report and question bar |
+| 2026-12-23 | Phase 7: README and landing page, checked at desktop and phone widths |
+| 2026-12-23 | Phase 8: tried on Django (2,986 files, indexed in under a second), released v0.1.0 |

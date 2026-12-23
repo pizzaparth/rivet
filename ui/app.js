@@ -233,9 +233,15 @@ function frame() {
   requestAnimationFrame(frame);
 }
 
+/** The checkboxes only make sense while modules are on screen. */
+function setFilters(shown) {
+  $("tests").parentElement.hidden = $("only-cycles").parentElement.hidden = !shown;
+}
+
 function showModules() {
   inside = null;
   $("back").hidden = true;
+  setFilters(true);
   $("scrub").hidden = months.length < 2;
   setScene(
     data.modules.map((m) => ({
@@ -249,6 +255,7 @@ function showModules() {
 function showFunctions(module) {
   inside = module.id;
   $("back").hidden = false;
+  setFilters(false);
   $("scrub").hidden = true;
   const most = Math.max(1, ...module.symbols.map((s) => s.complexity));
   const symbols = module.symbols.filter((s) => s.kind !== "variable");
